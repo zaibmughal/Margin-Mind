@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Margin Mind — AI ROI Analysis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;0,700;1,500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root{
+    --ink:#14213D;
+    --paper:#FAF8F3;
+    --paper-dim:#F1EEE4;
+    --green:#1B4332;
+    --green-soft:#E4EEE8;
+    --rust:#A64B2A;
+    --rust-soft:#F3E6DE;
+    --rule:#D9D4C7;
+    --slate:#43433C;
+    --slate-dim:#7A776C;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper);
+    color:var(--slate);
+    font-family:'IBM Plex Sans', sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .font-display{font-family:'Lora', serif;}
+  .font-mono{font-family:'IBM Plex Mono', monospace; font-variant-numeric: tabular-nums;}
+
+  /* Layout */
+  .wrap{max-width:1180px;margin:0 auto;padding:0 24px;}
+
+  /* Header */
+  header.app-header{
+    background:var(--ink);
+    color:var(--paper);
+    border-bottom:3px solid var(--green);
+  }
+  .brand-mark{
+    display:inline-flex;align-items:center;gap:10px;
+  }
+  .brand-mark .tick{
+    width:8px;height:26px;background:var(--green);
+    box-shadow: 6px 0 0 var(--rust);
+  }
+  .eyebrow{
+    letter-spacing:.14em;text-transform:uppercase;font-size:11px;color:var(--slate-dim);
+  }
+
+  /* Hairline rule / ledger aesthetic */
+  .hr-rule{border:none;border-top:1px solid var(--rule);}
+  .card{
+    background:var(--paper);
+    border:1px solid var(--rule);
+  }
+  .field label{
+    font-size:12.5px; font-weight:600; color:var(--slate); display:block; margin-bottom:5px;
+  }
+  .field .hint{font-size:11.5px; color:var(--slate-dim); margin-top:4px;}
+  .field input{
+    width:100%;
+    background:#fff;
+    border:1px solid var(--rule);
+    padding:9px 11px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:14.5px;
+    color:var(--ink);
+    border-radius:2px;
+  }
+  .field input:focus{
+    outline:2px solid var(--green);
+    outline-offset:1px;
+    border-color:var(--green);
+  }
+  .field-group-title{
+    font-family:'Lora', serif;
+    font-weight:600;
+    font-size:15px;
+    color:var(--ink);
+    margin-bottom:2px;
+  }
+
+  button{font-family:'IBM Plex Sans', sans-serif; cursor:pointer;}
+  .btn-primary{
+    background:var(--ink); color:var(--paper); border:1px solid var(--ink);
+    padding:11px 20px; font-weight:600; font-size:14px; letter-spacing:.01em;
+  }
+  .btn-primary:hover{background:#0d1730;}
+  .btn-secondary{
+    background:transparent;color:var(--ink);border:1px solid var(--rule);
+    padding:9px 16px;font-weight:600;font-size:13px;
+  }
+  .btn-secondary:hover{border-color:var(--ink);}
+  .btn-secondary:focus-visible, .btn-primary:focus-visible{outline:2px solid var(--green); outline-offset:2px;}
+
+  /* Signature: the margin rule -- vertical ledger tick rule beside big ROI figure */
+  .margin-rule{
+    position:relative;
+    padding-left:22px;
+    border-left:2px solid var(--rule);
+  }
+  .margin-rule::before{
+    content:'';
+    position:absolute; left:-2px; top:0; bottom:0; width:2px;
+    background:repeating-linear-gradient(
+      to bottom, var(--ink) 0 2px, transparent 2px 10px
+    );
+  }
+  .status-positive .margin-rule{border-left-color:var(--green);}
+  .status-positive .margin-rule::before{background:repeating-linear-gradient(to bottom, var(--green) 0 2px, transparent 2px 10px);}
+  .status-negative .margin-rule{border-left-color:var(--rust);}
+  .status-negative .margin-rule::before{background:repeating-linear-gradient(to bottom, var(--rust) 0 2px, transparent 2px 10px);}
+
+  .metric-card{
+    border:1px solid var(--rule);
+    background:#fff;
+    padding:16px 18px;
+  }
+  .metric-label{font-size:11.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--slate-dim);font-weight:600;}
+  .metric-value{font-family:'IBM Plex Mono', monospace; font-weight:600; font-size:28px; line-height:1.15; color:var(--ink); margin-top:4px;}
+  .metric-value.positive{color:var(--green);}
+  .metric-value.negative{color:var(--rust);}
+
+  .pill{
+    display:inline-block; font-size:11.5px; font-weight:600; padding:3px 10px;
+    border-radius:100px; letter-spacing:.03em;
+  }
+  .pill-positive{background:var(--green-soft); color:var(--green);}
+  .pill-negative{background:var(--rust-soft); color:var(--rust);}
+  .pill-neutral{background:var(--paper-dim); color:var(--slate-dim);}
+
+  /* Before/after inline bar comparison, no chart lib */
+  .compare-row{margin-bottom:14px;}
+  .compare-label{display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:5px;}
+  .compare-label .name{color:var(--slate); font-weight:600;}
+  .compare-label .delta{font-family:'IBM Plex Mono', monospace; font-weight:600;}
+  .bar-track{background:var(--paper-dim); height:8px; position:relative; border:1px solid var(--rule);}
+  .bar-fill{height:100%;}
+  .bar-fill.before{background:var(--slate-dim);}
+  .bar-fill.after{background:var(--green);}
+  .bar-fill.after.negative{background:var(--rust);}
+  .bar-row-mini{display:flex;align-items:center;gap:8px;margin-bottom:4px;}
+  .bar-row-mini .tag{width:52px;font-size:10.5px;color:var(--slate-dim);flex-shrink:0;}
+  .bar-row-mini .num{width:64px;font-family:'IBM Plex Mono', monospace;font-size:11.5px;text-align:right;flex-shrink:0;}
+
+  .rec-item{
+    display:flex; gap:12px; padding:12px 0; border-top:1px solid var(--rule);
+  }
+  .rec-item:first-child{border-top:none;}
+  .rec-tag{
+    font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--slate-dim); width:26px; flex-shrink:0; padding-top:2px;
+  }
+
+  .section-title{
+    font-family:'Lora', serif; font-weight:600; font-size:20px; color:var(--ink);
+  }
+
+  input[type="file"]{font-size:12.5px;}
+
+  @media print{
+    header, .no-print{display:none !important;}
+    body{background:#fff;}
+    .card, .metric-card{border:1px solid #ccc !important;}
+  }
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="wrap" style="padding-top:22px;padding-bottom:22px;">
+    <div class="brand-mark">
+      <span class="tick"></span>
+      <div>
+        <div class="font-display" style="font-size:22px;font-weight:700;">Margin Mind</div>
+        <div class="eyebrow">AI return-on-investment, for the people who have to justify the spend</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap" style="padding-top:32px;padding-bottom:64px;">
+
+  <!-- INPUT + CSV -->
+  <div style="display:grid; grid-template-columns:1fr; gap:28px;" id="layout-grid">
+
+    <section class="card" style="padding:24px;">
+      <div style="display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:18px;">
+        <div>
+          <div class="section-title">01 — Enter the numbers</div>
+          <div class="hint" style="color:var(--slate-dim); font-size:13px; margin-top:2px;">One month at a time. Everything below rolls into the calculations on the right.</div>
+        </div>
+        <div class="no-print">
+          <label for="csv-upload" class="btn-secondary" style="display:inline-block;">Import CSV</label>
+          <input type="file" id="csv-upload" accept=".csv" style="display:none;">
+        </div>
+      </div>
+      <div id="csv-status" style="font-size:12.5px; color:var(--green); margin-bottom:14px; display:none;"></div>
+
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:18px 24px;">
+
+        <div class="field">
+          <label for="employees">Employees using AI</label>
+          <input type="number" id="employees" min="0" value="8">
+          <div class="hint">Headcount actively using the tool</div>
+        </div>
+
+        <div class="field">
+          <label for="tasksPerMonth">Tasks automated / month</label>
+          <input type="number" id="tasksPerMonth" min="0" value="600">
+          <div class="hint">Total volume across the team</div>
+        </div>
+
+        <div class="field">
+          <label for="hoursBefore">Hours per task — before AI</label>
+          <input type="number" step="0.01" id="hoursBefore" min="0" value="1.0">
+        </div>
+
+        <div class="field">
+          <label for="hoursAfter">Hours per task — after AI</label>
+          <input type="number" step="0.01" id="hoursAfter" min="0" value="0.4">
+        </div>
+
+        <div class="field">
+          <label for="hourlyCost">Employee hourly cost ($)</label>
+          <input type="number" step="0.01" id="hourlyCost" min="0" value="35">
+        </div>
+
+        <div class="field">
+          <label for="aiCost">Monthly AI tool cost ($)</label>
+          <input type="number" step="0.01" id="aiCost" min="0" value="1200">
+        </div>
+
+        <div class="field">
+          <label for="outputBefore">Output before AI (tasks/day)</label>
+          <input type="number" step="0.01" id="outputBefore" min="0" value="18">
+          <div class="hint">e.g. tickets handled per day</div>
+        </div>
+
+        <div class="field">
+          <label for="outputAfter">Output after AI (tasks/day)</label>
+          <input type="number" step="0.01" id="outputAfter" min="0" value="27">
+        </div>
+
+      </div>
+
+      <div style="margin-top:22px;">
+        <button class="btn-primary" id="calc-btn">Calculate ROI</button>
+      </div>
+    </section>
+
+    <!-- RESULTS -->
+    <section id="results" class="status-positive">
+
+      <div style="display:flex; align-items:baseline; justify-content:space-between; margin-bottom:16px; flex-wrap:wrap; gap:10px;">
+        <div class="section-title">02 — What it means</div>
+        <span class="pill" id="status-pill">—</span>
+      </div>
+
+      <div class="margin-rule" style="margin-bottom:26px;">
+        <div class="metric-label">Return on AI spend</div>
+        <div class="metric-value" id="roi-value" style="font-size:44px;">—</div>
+        <div id="roi-caption" style="font-size:13px; color:var(--slate-dim); margin-top:2px;">Enter your numbers and calculate to see this.</div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px,1fr)); gap:14px; margin-bottom:28px;">
+        <div class="metric-card">
+          <div class="metric-label">Net profit / month</div>
+          <div class="metric-value" id="net-profit-value">—</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Time saved / month</div>
+          <div class="metric-value" id="time-saved-value">—</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Cost saved / month</div>
+          <div class="metric-value" id="cost-saved-value">—</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Productivity change</div>
+          <div class="metric-value" id="productivity-value">—</div>
+        </div>
+      </div>
+
+      <div class="card" style="padding:20px 22px; margin-bottom:22px;">
+        <div class="field-group-title" style="margin-bottom:12px;">Cost per task</div>
+        <div class="compare-row">
+          <div class="compare-label"><span class="name">Before → After</span><span class="delta" id="cost-per-task-delta">—</span></div>
+          <div class="bar-row-mini"><span class="tag">Before</span><div class="bar-track" style="flex:1;"><div class="bar-fill before" id="bar-cost-before" style="width:0%;"></div></div><span class="num" id="num-cost-before">—</span></div>
+          <div class="bar-row-mini"><span class="tag">After</span><div class="bar-track" style="flex:1;"><div class="bar-fill after" id="bar-cost-after" style="width:0%;"></div></div><span class="num" id="num-cost-after">—</span></div>
+        </div>
+
+        <div class="field-group-title" style="margin:18px 0 12px;">Daily output</div>
+        <div class="compare-row" style="margin-bottom:0;">
+          <div class="compare-label"><span class="name">Before → After</span><span class="delta" id="output-delta">—</span></div>
+          <div class="bar-row-mini"><span class="tag">Before</span><div class="bar-track" style="flex:1;"><div class="bar-fill before" id="bar-output-before" style="width:0%;"></div></div><span class="num" id="num-output-before">—</span></div>
+          <div class="bar-row-mini"><span class="tag">After</span><div class="bar-track" style="flex:1;"><div class="bar-fill after" id="bar-output-after" style="width:0%;"></div></div><span class="num" id="num-output-after">—</span></div>
+        </div>
+      </div>
+
+      <div class="card" style="padding:20px 22px; margin-bottom:22px;">
+        <div class="field-group-title" style="margin-bottom:8px;">In plain terms</div>
+        <p id="interpretation-text" style="font-size:14.5px; line-height:1.6; margin:0; color:var(--slate);">Calculate to see an explanation here.</p>
+        <div id="flags-wrap" style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;"></div>
+      </div>
+
+      <div class="card" style="padding:20px 22px; margin-bottom:22px;">
+        <div class="field-group-title" style="margin-bottom:4px;">Recommendations</div>
+        <div id="recommendations"></div>
+      </div>
+
+      <div class="no-print" style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn-secondary" id="download-btn">Download report (.txt)</button>
+        <button class="btn-secondary" id="download-pdf-btn">Download PDF report</button>
+        <button class="btn-secondary" id="print-btn">Print</button>
+      </div>
+
+    </section>
+  </div>
+
+  <footer class="no-print" style="margin-top:56px; padding-top:18px; border-top:1px solid var(--rule); font-size:12px; color:var(--slate-dim);">
+    Margin Mind — a lean ROI worksheet. Calculations happen locally in your browser.
+  </footer>
+
+</main>
+
+<script>
+(function(){
+
+  const els = {
+    employees: document.getElementById('employees'),
+    tasksPerMonth: document.getElementById('tasksPerMonth'),
+    hoursBefore: document.getElementById('hoursBefore'),
+    hoursAfter: document.getElementById('hoursAfter'),
+    hourlyCost: document.getElementById('hourlyCost'),
+    aiCost: document.getElementById('aiCost'),
+    outputBefore: document.getElementById('outputBefore'),
+    outputAfter: document.getElementById('outputAfter'),
+  };
+
+  function num(el){
+    const v = parseFloat(el.value);
+    return isNaN(v) ? 0 : v;
+  }
+
+  function fmtMoney(n){
+    const sign = n < 0 ? '-' : '';
+    return sign + '$' + Math.abs(n).toLocaleString(undefined, {maximumFractionDigits:0});
+  }
+  function fmtHours(n){
+    return n.toLocaleString(undefined, {maximumFractionDigits:1}) + ' hrs';
+  }
+  function fmtPct(n){
+    const sign = n > 0 ? '+' : '';
+    return sign + n.toLocaleString(undefined, {maximumFractionDigits:1}) + '%';
+  }
+
+  function calculate(){
+    const employees = num(els.employees);
+    const tasksPerMonth = num(els.tasksPerMonth);
+    const hoursBefore = num(els.hoursBefore);
+    const hoursAfter = num(els.hoursAfter);
+    const hourlyCost = num(els.hourlyCost);
+    const aiCost = num(els.aiCost);
+    const outputBefore = num(els.outputBefore);
+    const outputAfter = num(els.outputAfter);
+
+    const timeSavedPerTask = hoursBefore - hoursAfter;
+    const timeSaved = timeSavedPerTask * tasksPerMonth;      // hours/month
+    const costSaved = timeSaved * hourlyCost;                // $/month
+    const netProfit = costSaved - aiCost;                    // $/month
+    const roi = aiCost > 0 ? (netProfit / aiCost) * 100 : null;
+
+    const productivityIncrease = outputBefore > 0
+      ? ((outputAfter - outputBefore) / outputBefore) * 100
+      : null;
+
+    const aiCostPerTask = tasksPerMonth > 0 ? aiCost / tasksPerMonth : 0;
+    const costPerTaskBefore = hourlyCost * hoursBefore;
+    const costPerTaskAfter = (hourlyCost * hoursAfter) + aiCostPerTask;
+
+    const tasksPerEmployee = employees > 0 ? tasksPerMonth / employees : 0;
+
+    return {
+      employees, tasksPerMonth, hoursBefore, hoursAfter, hourlyCost, aiCost,
+      outputBefore, outputAfter,
+      timeSavedPerTask, timeSaved, costSaved, netProfit, roi,
+      productivityIncrease, costPerTaskBefore, costPerTaskAfter, tasksPerEmployee
+    };
+  }
+
+  function classify(m){
+    if(m.roi === null) return 'neutral';
+    if(m.roi > 15) return 'positive';
+    if(m.roi < -15) return 'negative';
+    return 'neutral';
+  }
+
+  function interpret(m){
+    const status = classify(m);
+    const flags = [];
+    let text = '';
+
+    if(m.aiCost <= 0){
+      text = 'You haven\'t entered a monthly AI tool cost, so ROI can\'t be calculated yet. Time and cost savings below are still accurate.';
+    } else if(status === 'positive'){
+      text = `The tool is paying for itself and then some. For every dollar spent on it, you're getting back roughly $${(m.netProfit/m.aiCost + 1).toFixed(2)} in labor value. `
+        + `That's ${fmtHours(m.timeSaved)} of staff time freed up each month, worth ${fmtMoney(m.costSaved)}, against a ${fmtMoney(m.aiCost)} bill.`;
+    } else if(status === 'negative'){
+      text = `Right now the tool costs more than the labor time it's freeing up. You're losing ${fmtMoney(Math.abs(m.netProfit))} a month once the subscription is weighed against the hours actually saved.`;
+    } else {
+      text = `This is close to break-even — the tool is roughly covering its own cost, but not yet generating a meaningful surplus. Net position is ${fmtMoney(m.netProfit)} a month.`;
+    }
+
+    // Flags
+    if(m.aiCost > 0 && m.netProfit < 0){
+      flags.push({label:'Wasted spending', kind:'negative'});
+    }
+    if(m.employees > 0 && m.tasksPerEmployee > 0 && m.tasksPerEmployee < 20){
+      flags.push({label:'Low adoption', kind:'negative'});
+    }
+    if(m.roi !== null && m.roi > 100){
+      flags.push({label:'High-impact tool', kind:'positive'});
+    }
+    if(m.productivityIncrease !== null && m.productivityIncrease <= 0){
+      flags.push({label:'Flat output', kind:'negative'});
+    }
+    if(m.timeSavedPerTask < 0){
+      flags.push({label:'Tasks taking longer', kind:'negative'});
+    }
+
+    return {status, text, flags};
+  }
+
+  function recommend(m, interp){
+    const recs = [];
+
+    if(m.aiCost <= 0){
+      recs.push('Add your monthly AI tool cost to unlock the ROI and profit figures.');
+    } else if(interp.status === 'negative'){
+      recs.push('Renegotiate or downgrade the tool — the current cost isn\'t justified by time saved yet.');
+      if(m.tasksPerEmployee > 0 && m.tasksPerEmployee < 20){
+        recs.push('Usage looks light for the team size. Low adoption is likely why ROI is negative — train the team or narrow to a smaller group of power users.');
+      }
+      if(m.timeSavedPerTask <= 0){
+        recs.push('Tasks aren\'t getting faster with AI involved. Check whether the workflow actually fits this tool before spending more on it.');
+      }
+    } else if(interp.status === 'neutral'){
+      recs.push('You\'re near break-even. Automating a second task type would likely tip this into clearly positive territory.');
+      if(m.tasksPerEmployee > 0 && m.tasksPerEmployee < 20){
+        recs.push('Adoption is still light — encourage broader use before judging the tool\'s ceiling.');
+      }
+    } else {
+      recs.push('Strong ROI — this is a good candidate to scale to more employees or additional task types.');
+      if(m.tasksPerEmployee > 0 && m.tasksPerEmployee < 20){
+        recs.push('Even with light usage per employee, returns are strong. Expanding adoption could compound the gain further.');
+      }
+    }
+
+    if(m.productivityIncrease !== null && m.productivityIncrease <= 0 && m.aiCost > 0){
+      recs.push('Output hasn\'t moved despite the cost. Investigate whether this is a workflow-fit problem rather than a tool problem.');
+    }
+
+    if(recs.length === 0){
+      recs.push('Numbers look healthy. Keep monitoring monthly to catch drift early.');
+    }
+
+    return recs;
+  }
+
+  function render(){
+    const m = calculate();
+    const interp = interpret(m);
+
+    const resultsSection = document.getElementById('results');
+    resultsSection.className = 'status-' + interp.status;
+
+    const pill = document.getElementById('status-pill');
+    pill.textContent = m.aiCost <= 0 ? 'Incomplete' : (interp.status === 'positive' ? 'Positive ROI' : interp.status === 'negative' ? 'Negative ROI' : 'Neutral');
+    pill.className = 'pill ' + (m.aiCost <= 0 ? 'pill-neutral' : 'pill-' + interp.status);
+
+    const roiEl = document.getElementById('roi-value');
+    const roiCaption = document.getElementById('roi-caption');
+    if(m.roi === null){
+      roiEl.textContent = '—';
+      roiEl.className = 'metric-value';
+      roiCaption.textContent = 'Enter a monthly AI tool cost to calculate ROI.';
+    } else {
+      roiEl.textContent = fmtPct(m.roi);
+      roiEl.className = 'metric-value ' + (m.roi >= 0 ? 'positive' : 'negative');
+      roiCaption.textContent = `Net ${fmtMoney(m.netProfit)} against ${fmtMoney(m.aiCost)} spent this month`;
+    }
+
+    document.getElementById('net-profit-value').textContent = fmtMoney(m.netProfit);
+    document.getElementById('net-profit-value').className = 'metric-value ' + (m.netProfit >= 0 ? 'positive' : 'negative');
+    document.getElementById('time-saved-value').textContent = fmtHours(m.timeSaved);
+    document.getElementById('cost-saved-value').textContent = fmtMoney(m.costSaved);
+    const prodEl = document.getElementById('productivity-value');
+    prodEl.textContent = m.productivityIncrease === null ? '—' : fmtPct(m.productivityIncrease);
+    prodEl.className = 'metric-value ' + (m.productivityIncrease !== null && m.productivityIncrease >= 0 ? 'positive' : (m.productivityIncrease !== null ? 'negative' : ''));
+
+    // cost per task bars
+    const maxCost = Math.max(m.costPerTaskBefore, m.costPerTaskAfter, 0.01);
+    document.getElementById('bar-cost-before').style.width = (m.costPerTaskBefore/maxCost*100) + '%';
+    document.getElementById('bar-cost-after').style.width = (m.costPerTaskAfter/maxCost*100) + '%';
+    document.getElementById('bar-cost-after').className = 'bar-fill after' + (m.costPerTaskAfter > m.costPerTaskBefore ? ' negative' : '');
+    document.getElementById('num-cost-before').textContent = fmtMoney(m.costPerTaskBefore);
+    document.getElementById('num-cost-after').textContent = fmtMoney(m.costPerTaskAfter);
+    const costDelta = m.costPerTaskBefore > 0 ? ((m.costPerTaskAfter - m.costPerTaskBefore)/m.costPerTaskBefore*100) : 0;
+    document.getElementById('cost-per-task-delta').textContent = fmtPct(costDelta);
+    document.getElementById('cost-per-task-delta').style.color = costDelta <= 0 ? 'var(--green)' : 'var(--rust)';
+
+    // output bars
+    const maxOut = Math.max(m.outputBefore, m.outputAfter, 0.01);
+    document.getElementById('bar-output-before').style.width = (m.outputBefore/maxOut*100) + '%';
+    document.getElementById('bar-output-after').style.width = (m.outputAfter/maxOut*100) + '%';
+    document.getElementById('num-output-before').textContent = m.outputBefore.toLocaleString();
+    document.getElementById('num-output-after').textContent = m.outputAfter.toLocaleString();
+    document.getElementById('output-delta').textContent = m.productivityIncrease === null ? '—' : fmtPct(m.productivityIncrease);
+    document.getElementById('output-delta').style.color = (m.productivityIncrease === null || m.productivityIncrease >= 0) ? 'var(--green)' : 'var(--rust)';
+
+    document.getElementById('interpretation-text').textContent = interp.text;
+
+    const flagsWrap = document.getElementById('flags-wrap');
+    flagsWrap.innerHTML = '';
+    interp.flags.forEach(f=>{
+      const span = document.createElement('span');
+      span.className = 'pill ' + (f.kind === 'positive' ? 'pill-positive' : 'pill-negative');
+      span.textContent = f.label;
+      flagsWrap.appendChild(span);
+    });
+
+    const recs = recommend(m, interp);
+    const recWrap = document.getElementById('recommendations');
+    recWrap.innerHTML = '';
+    recs.forEach((r,i)=>{
+      const row = document.createElement('div');
+      row.className = 'rec-item';
+      row.innerHTML = `<span class="rec-tag">${String(i+1).padStart(2,'0')}</span><span style="font-size:14px;line-height:1.55;">${r}</span>`;
+      recWrap.appendChild(row);
+    });
+
+    window._marginMindState = {m, interp, recs};
+  }
+
+  document.getElementById('calc-btn').addEventListener('click', render);
+  Object.values(els).forEach(el => el.addEventListener('input', render));
+
+  // CSV import
+  document.getElementById('csv-upload').addEventListener('change', function(e){
+    const file = e.target.files[0];
+    if(!file) return;
+    Papa.parse(file, {
+      header:true,
+      dynamicTyping:true,
+      skipEmptyLines:true,
+      complete: function(results){
+        const rows = results.data;
+        if(!rows.length){ return; }
+
+        function colAvg(names){
+          for(const name of names){
+            const key = Object.keys(rows[0]).find(k => k.trim().toLowerCase() === name);
+            if(key){
+              const vals = rows.map(r=>parseFloat(r[key])).filter(v=>!isNaN(v));
+              if(vals.length) return vals.reduce((a,b)=>a+b,0)/vals.length;
+            }
+          }
+          return null;
+        }
+        function colSum(names){
+          for(const name of names){
+            const key = Object.keys(rows[0]).find(k => k.trim().toLowerCase() === name);
+            if(key){
+              const vals = rows.map(r=>parseFloat(r[key])).filter(v=>!isNaN(v));
+              if(vals.length) return vals.reduce((a,b)=>a+b,0);
+            }
+          }
+          return null;
+        }
+        function colFirst(names){
+          for(const name of names){
+            const key = Object.keys(rows[0]).find(k => k.trim().toLowerCase() === name);
+            if(key){
+              const v = parseFloat(rows[0][key]);
+              if(!isNaN(v)) return v;
+            }
+          }
+          return null;
+        }
+
+        const mapped = {
+          hoursBefore: colAvg(['hours_before','time_before','avg_handle_time_before']),
+          hoursAfter: colAvg(['hours_after','time_after','avg_handle_time_after']),
+          outputBefore: colAvg(['tickets_before','output_before']),
+          outputAfter: colAvg(['tickets_after','output_after']),
+          tasksPerMonth: colSum(['tasks','tickets','tasks_per_month','volume']),
+          employees: colFirst(['employees','agents','headcount']),
+          hourlyCost: colFirst(['hourly_cost','cost_per_hour']),
+          aiCost: colFirst(['ai_cost','tool_cost','monthly_cost']),
+        };
+
+        let filled = 0;
+        Object.keys(mapped).forEach(key=>{
+          if(mapped[key] !== null && els[key]){
+            els[key].value = Math.round(mapped[key]*100)/100;
+            filled++;
+          }
+        });
+
+        const status = document.getElementById('csv-status');
+        status.style.display = 'block';
+        status.textContent = filled > 0
+          ? `Imported ${filled} field(s) from ${file.name}. Review the values below, then recalculate.`
+          : `Couldn't find matching columns in ${file.name}. Expected headers like hours_before, hours_after, tickets_before, tickets_after, tasks, ai_cost.`;
+        status.style.color = filled > 0 ? 'var(--green)' : 'var(--rust)';
+
+        render();
+      }
+    });
+  });
+
+  // Export: plain text report
+  document.getElementById('download-btn').addEventListener('click', function(){
+    const {m, interp, recs} = window._marginMindState || {};
+    if(!m) return;
+    const lines = [];
+    lines.push('MARGIN MIND — AI ROI REPORT');
+    lines.push('Generated: ' + new Date().toLocaleString());
+    lines.push('');
+    lines.push('INPUTS');
+    lines.push(`Employees using AI: ${m.employees}`);
+    lines.push(`Tasks automated / month: ${m.tasksPerMonth}`);
+    lines.push(`Hours per task before AI: ${m.hoursBefore}`);
+    lines.push(`Hours per task after AI: ${m.hoursAfter}`);
+    lines.push(`Employee hourly cost: ${fmtMoney(m.hourlyCost)}`);
+    lines.push(`Monthly AI tool cost: ${fmtMoney(m.aiCost)}`);
+    lines.push(`Output before AI (per day): ${m.outputBefore}`);
+    lines.push(`Output after AI (per day): ${m.outputAfter}`);
+    lines.push('');
+    lines.push('RESULTS');
+    lines.push(`ROI: ${m.roi === null ? 'n/a (no tool cost entered)' : fmtPct(m.roi)}`);
+    lines.push(`Net profit / month: ${fmtMoney(m.netProfit)}`);
+    lines.push(`Time saved / month: ${fmtHours(m.timeSaved)}`);
+    lines.push(`Cost saved / month: ${fmtMoney(m.costSaved)}`);
+    lines.push(`Productivity change: ${m.productivityIncrease === null ? 'n/a' : fmtPct(m.productivityIncrease)}`);
+    lines.push(`Cost per task before: ${fmtMoney(m.costPerTaskBefore)}`);
+    lines.push(`Cost per task after: ${fmtMoney(m.costPerTaskAfter)}`);
+    lines.push('');
+    lines.push('IN PLAIN TERMS');
+    lines.push(interp.text);
+    if(interp.flags.length){
+      lines.push('');
+      lines.push('FLAGS: ' + interp.flags.map(f=>f.label).join(', '));
+    }
+    lines.push('');
+    lines.push('RECOMMENDATIONS');
+    recs.forEach((r,i)=> lines.push(`${i+1}. ${r}`));
+
+    const blob = new Blob([lines.join('\n')], {type:'text/plain'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'margin-mind-roi-report.txt';
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById('print-btn').addEventListener('click', function(){
+    window.print();
+  });
+
+  // ---------- PDF export (branded) ----------
+  document.getElementById('download-pdf-btn').addEventListener('click', function(){
+    const {m, interp, recs} = window._marginMindState || {};
+    if(!m || !window.jspdf){ return; }
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: 'pt', format: 'letter' });
+    const pageW = doc.internal.pageSize.getWidth();
+    const margin = 54;
+    let y = 0;
+
+    // Header band
+    doc.setFillColor(20, 33, 61); // --ink
+    doc.rect(0, 0, pageW, 86, 'F');
+    doc.setFillColor(27, 67, 50); // --green tick
+    doc.rect(margin, 26, 5, 34, 'F');
+    doc.setFillColor(166, 75, 42); // --rust shadow tick
+    doc.rect(margin + 8, 26, 5, 34, 'F');
+    doc.setTextColor(250, 248, 243);
+    doc.setFont('times', 'bold');
+    doc.setFontSize(20);
+    doc.text('Margin Mind', margin + 24, 46);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.text('AI ROI Report — generated ' + new Date().toLocaleDateString(), margin + 24, 62);
+
+    y = 118;
+    doc.setTextColor(20, 33, 61);
+
+    function heading(text){
+      doc.setFont('times', 'bold');
+      doc.setFontSize(13);
+      doc.setTextColor(20, 33, 61);
+      doc.text(text, margin, y);
+      doc.setDrawColor(217, 212, 199);
+      doc.line(margin, y + 5, pageW - margin, y + 5);
+      y += 22;
+    }
+    function row(label, value){
+      doc.setFont('courier', 'normal');
+      doc.setFontSize(10);
+      doc.setTextColor(122, 119, 108);
+      doc.text(label, margin, y);
+      doc.setTextColor(20, 33, 61);
+      doc.setFont('courier', 'bold');
+      doc.text(String(value), pageW - margin, y, { align: 'right' });
+      y += 16;
+    }
+    function paragraph(text){
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10.5);
+      doc.setTextColor(67, 67, 60);
+      const lines = doc.splitTextToSize(text, pageW - margin * 2);
+      doc.text(lines, margin, y);
+      y += lines.length * 14 + 8;
+    }
+
+    heading('Return on AI Spend');
+    doc.setFont('courier', 'bold');
+    doc.setFontSize(30);
+    doc.setTextColor(m.roi === null ? 122 : (m.roi >= 0 ? 27 : 166), m.roi === null ? 119 : (m.roi >= 0 ? 67 : 75), m.roi === null ? 108 : (m.roi >= 0 ? 50 : 42));
+    doc.text(m.roi === null ? 'n/a' : fmtPct(m.roi), margin, y + 8);
+    y += 34;
+
+    heading('Inputs');
+    row('Employees using AI', m.employees);
+    row('Tasks automated / month', m.tasksPerMonth);
+    row('Hours per task — before', m.hoursBefore);
+    row('Hours per task — after', m.hoursAfter);
+    row('Employee hourly cost', fmtMoney(m.hourlyCost));
+    row('Monthly AI tool cost', fmtMoney(m.aiCost));
+    row('Output before (per day)', m.outputBefore);
+    row('Output after (per day)', m.outputAfter);
+    y += 8;
+
+    heading('Results');
+    row('Net profit / month', fmtMoney(m.netProfit));
+    row('Time saved / month', fmtHours(m.timeSaved));
+    row('Cost saved / month', fmtMoney(m.costSaved));
+    row('Productivity change', m.productivityIncrease === null ? 'n/a' : fmtPct(m.productivityIncrease));
+    row('Cost per task — before', fmtMoney(m.costPerTaskBefore));
+    row('Cost per task — after', fmtMoney(m.costPerTaskAfter));
+    y += 8;
+
+    heading('In plain terms');
+    paragraph(interp.text);
+
+    heading('Recommendations');
+    recs.forEach((r,i)=>{
+      paragraph(`${i+1}. ${r}`);
+    });
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(122, 119, 108);
+    doc.text('Margin Mind — ' + new Date().toLocaleString(), margin, doc.internal.pageSize.getHeight() - 30);
+
+    doc.save('margin-mind-roi-report.pdf');
+  });
+
+  // initial render with example defaults
+  render();
+
+  // responsive two-column on wider screens
+  function applyLayout(){
+    const grid = document.getElementById('layout-grid');
+    if(window.innerWidth >= 980){
+      grid.style.gridTemplateColumns = '420px 1fr';
+    } else {
+      grid.style.gridTemplateColumns = '1fr';
+    }
+  }
+  applyLayout();
+  window.addEventListener('resize', applyLayout);
+
+})();
+</script>
+
+</body>
+</html>
